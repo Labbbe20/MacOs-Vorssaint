@@ -47,6 +47,10 @@ def availability_declaration(path, prefix):
 
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    write("NotchCalendarRestart.swift", "import AppKit\nimport Combine\nimport EventKit\n"
+          + "extension NotchCalendarRestartTests {\n"
+          + declaration("Sources/Vorssaint/Services/Notch/NotchCalendarService.swift", "final class NotchCalendarService:")
+          + "}\n")
     shortcut_row = "Sources/Vorssaint/UI/ShortcutRecorderButton.swift"
     # Keep the registrars, takeover ownership and recording lifecycle intact.
     # Only the existing preference-reader arguments point at the isolated suite;
@@ -2954,6 +2958,9 @@ def main():
         "    func refreshPasswordlessStatus(",
         "    func toggle(",
         "    func syncWithFeatures(",
+        "    func syncWithPreferences(",
+        "    private func applyAssertions(",
+        "    private func releaseAssertions(",
         "    func activate(minutes:",
         "    func activate(until date:",
         "    func startLastPick(",
@@ -3018,8 +3025,10 @@ def main():
           + "var lidSleepGeneration = 0\nvar lidSleepAttemptsRemaining = 0\n"
           + "var clamshellSetupInProgress = false\nvar clamshellSetupFailed = false\n"
           + "var clamshellSetupRetried = false\nvar passwordlessClamshell = true\n"
-          + "var recoveryCompleted = false\nvar launchActivationPending = true\nvar screenLocked = false\nvar assertionsHeld = false\n"
-          + "var assertionReleases = 0\nvar automationSuppressedUntilConditionsClear = false\n"
+          + "var recoveryCompleted = false\nvar launchActivationPending = true\nvar screenLocked = false\n"
+          + "var hasSystemAssertion = false\nvar hasDisplayAssertion = false\n"
+          + "var systemAssertion = IOPMAssertionID(0)\nvar displayAssertion = IOPMAssertionID(0)\n"
+          + "let powerAssertions = PowerAssertions()\nvar automationSuppressedUntilConditionsClear = false\n"
           + "var powerDisconnectGrace = KeepAwakePowerDisconnectGrace()\n"
           + "var powerDisconnectEvaluation: (deadline: ContinuousClock.Instant, task: Task<Void, Never>)?\n"
           + "var endTimer: Timer?\nvar batteryTimer: Timer?\nvar endDate: Date?\nvar sessionTrigger: SessionTrigger?\nvar sessionMinutes: Int?\n"
@@ -3042,10 +3051,9 @@ def main():
           + declaration(keep_awake, "    @Published var clamshellPreferred:").replace("@Published ", "", 1)
           + declaration(keep_awake, "    @Published var dimScreenOnLidClose: Bool {").replace("@Published ", "", 1)
           + "init() { clamshellPreferred = true; dimScreenOnLidClose = false }\n"
-          + "func syncScreenLockMonitoring() {}\nfunc applyAssertions() { assertionsHeld = true }\n"
-          + "func releaseAssertions() {\nif assertionsHeld { assertionReleases += 1 }\nassertionsHeld = false\n}\n"
+          + "func syncScreenLockMonitoring() {}\nfunc syncAutomationMonitoring() {}\n"
           + "func syncMouseJiggleTimer() {}\n"
-          + "func stopMouseJiggleTimer() {}\nfunc stopAutomationMonitoring() {}\nfunc syncWithPreferences() {}\n"
+          + "func stopMouseJiggleTimer() {}\nfunc stopAutomationMonitoring() {}\n"
           + "static func lidSleepIsAllowed() -> Bool { KeepAwakeAutomationSupport.lidSleepIsAllowed("
           + "systemAllowsSleep: policy, externalDisplayConnected: externalDisplay, "
           + "connectedToPower: connectedToPower, assertions: assertions) }\n"
@@ -3067,7 +3075,7 @@ def main():
           + "func currentMatchingAutomationConditions(enabled: Set<KeepAwakeAutomationCondition>) -> Set<KeepAwakeAutomationCondition> { matching }\n"
           + "func currentEnabledAutomationConditions() -> Set<KeepAwakeAutomationCondition> { enabled }\n"
           + "func automationRequiresAllConditions() -> Bool { requireAll }\n"
-          + "func activate(end: Date?, trigger: SessionTrigger) { activations.append((end, trigger)) }\n"
+          + "func activate(end: Date?, trigger: SessionTrigger, assertionFailureReason: EndReason) { activations.append((end, trigger)) }\n"
           + declaration(keep_awake, "    private func continueAutomaticallyAfterTimerIfNeeded()")
             .replace("private func", "func", 1)
           + "}\n}\n")
